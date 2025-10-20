@@ -1,0 +1,65 @@
+services:
+  postgres:
+    image: postgres:latest
+    environment:
+      POSTGRES_DB: productcatalog
+      POSTGRES_USER: breki
+      POSTGRES_PASSWORD: breki123
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  product-catalog:
+    build:
+      context: ./product-catalog
+      dockerfile: Dockerfile
+    ports:
+      - "5001:8080"
+    depends_on:
+      - postgres
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=productcatalog;Username=breki;Password=breki123
+      - Auth0__Domain=dev-5jda81cqsghwfuzk.us.auth0.com
+      - Auth0__Audience=https://api.brekis-ecommerce.com/
+      - Auth0__M2M__ClientId=awMMFhHg5w9a7nNtoBypyAuYK0oglVaL
+      - Auth0__M2M__ClientSecret=GbttgG5ux1wtr_msczbIGPtr191plMQSEuBePwVKRQXHzOzJL3NLIy8YXnUuMt8g
+      - Auth0__M2M__Scope=read:products write:products read:categories write:categories
+  order-management:
+    build:
+      context: ./order-management
+      dockerfile: Dockerfile
+    ports:
+      - "5002:8080"
+    depends_on:
+      - postgres
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=ordermanagement;Username=breki;Password=breki123
+      - Auth0__Domain=dev-5jda81cqsghwfuzk.us.auth0.com
+      - Auth0__Audience=https://api.brekis-ecommerce.com/
+      - Auth0__M2M__ClientId=awMMFhHg5w9a7nNtoBypyAuYK0oglVaL
+      - Auth0__M2M__ClientSecret=GbttgG5ux1wtr_msczbIGPtr191plMQSEuBePwVKRQXHzOzJL3NLIy8YXnUuMt8g
+      - Auth0__M2M__Scope=read:products write:products read:orders write:orders read:categories write:categories
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    ports:
+      - "5000:8080"
+    depends_on:
+      - product-catalog
+      - order-management
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - Auth0__Domain=dev-5jda81cqsghwfuzk.us.auth0.com
+      - Auth0__Audience=https://api.brekis-ecommerce.com/
+    command: >
+      /bin/bash -c "
+        sleep 10 &&
+        dotnet api-gateway.dll"
+
+volumes:
+  postgres_data:
